@@ -1,0 +1,38 @@
+CREATE INDEX idx_barcode ON posts(barcode);
+CREATE INDEX idx_product ON posts(product);
+CREATE INDEX idx_score ON posts(score);
+--Para score no sera necesario creae el indice ya que solo el 34,21% de los posts tienen un score mayor o igual a cuatro.
+
+-- Crear un índice en la tabla orders_clients para la columna orderdate
+CREATE INDEX idx_orderdate_orders_clients ON orders_clients(orderdate);
+
+-- Crear un índice en la tabla orders_clients para la columna username
+CREATE INDEX idx_username_orders_clients ON orders_clients(username);
+
+-- Crear un índice en la tabla orders_clients para la columna town
+CREATE INDEX idx_town_orders_clients ON orders_clients(town);
+
+-- Crear un índice en la tabla orders_clients para la columna country
+CREATE INDEX idx_country_orders_clients ON orders_clients(country);
+
+-- Crear un índice en la tabla client_lines para la columna orderdate
+CREATE INDEX idx_orderdate_client_lines ON client_lines(orderdate);
+
+-- Crear un índice en la tabla client_lines para la columna username
+CREATE INDEX idx_username_client_lines ON client_lines(username);
+
+-- Crear un índice en la tabla client_lines para la columna town
+CREATE INDEX idx_town_client_lines ON client_lines(town);
+
+-- Crear un índice en la tabla client_lines para la columna country
+CREATE INDEX idx_country_client_lines ON client_lines(country);
+
+
+-- WORKLOAD ACTULIZADO CON DIRECTRICES (HINTS)
+SELECT /*+ INDEX(posts) */ * FROM posts WHERE barcode='OII04455O419282';
+SELECT /*+ INDEX(posts) */ * FROM posts WHERE product='Compromiso';
+SELECT /*+ FULL(posts) */ * FROM posts WHERE score>=4;
+SELECT /*+ FULL(posts) */ * FROM posts;
+
+
+

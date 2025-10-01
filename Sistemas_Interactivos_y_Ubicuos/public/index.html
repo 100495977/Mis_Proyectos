@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ChessTalk</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="chessground.css" />
+  <link rel="stylesheet" href="chessgroundbase.css" />
+  <link rel="stylesheet" href="chessgroundbrown.css" />
+</head>
+<body>
+  <h1>ChessTalk</h1>
+
+  <!-- Pantalla de inicio -->
+  <div id="start-screen">
+    <h2>¡Bienvenido a ChessTalk!</h2>
+    <img src="chesstalk.png" alt="Logo" style="max-width: 200px;">
+    <button id="startButton">Iniciar partida</button>
+  </div>
+
+<!-- Contenedor principal del tablero -->
+<div id="container" style="display: none;">
+  <div id="board-container">
+    <div id="board" class="cg-board"></div>
+    <div id="status">Esperando...</div>
+    <button id="voiceButton" disabled>Hablar</button>
+    <button id="drawButton">Solicitar tablas</button>
+    <button id="surrenderButton">Rendirse</button> 
+    <button id="exitButton">Salir</button> 
+  </div>
+
+  <div id="info-container">
+    <h2>Movimientos</h2>
+    <ul id="moves"></ul>
+    <h3>Mensajes</h3>
+    <div id="moveMessages"></div>
+  </div>
+</div>
+
+<!-- Modal para confirmación de RENDICIÓN -->
+<div id="surrenderConfirm" class="modal" style="display: none;">
+  <div class="modal-content">
+    <p>¿Estás seguro de que quieres rendirte?</p>
+    <button id="confirmSurrender">Sí</button>
+    <button id="cancelSurrender">No</button>
+  </div>
+</div>
+
+<!-- Modal para confirmación de SALIR -->
+<div id="exitConfirm" class="modal" style="display: none;">
+  <div class="modal-content">
+    <p>¿Estás seguro de que quieres salir al menú principal?</p>
+    <button id="confirmExit">Sí</button>
+    <button id="cancelExit">No</button>
+  </div>
+</div>
+
+  <!-- Modal de confirmación para aceptar tablas -->
+  <div id="drawConfirm" class="modal" style="display: none;">
+    <div class="modal-content">
+      <p>¿Aceptar tablas propuestas por el oponente?</p>
+      <button id="acceptDraw">Aceptar</button>
+      <button id="rejectDraw">Rechazar</button>
+    </div>
+  </div>
+
+  <script type="module" src="script.js"></script>
+</body>
+</html>

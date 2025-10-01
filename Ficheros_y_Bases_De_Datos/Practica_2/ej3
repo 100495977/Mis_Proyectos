@@ -1,0 +1,148 @@
+CREATE OR REPLACE PACKAGE user_pkg AS
+  FUNCTION current_user RETURN VARCHAR2;
+END user_pkg;
+/
+
+CREATE OR REPLACE PACKAGE BODY user_pkg AS
+  FUNCTION current_user RETURN VARCHAR2 IS
+  BEGIN
+    RETURN 'gh';
+  END current_user;
+END user_pkg;
+/
+select user_pkg.current_user from dual;
+
+-- 1 --
+CREATE OR REPLACE VIEW Mis_compras AS
+SELECT orderdate, username, town, country, barcode, price, quantity, pay_type, pay_datetime
+FROM Client_Lines
+WHERE username = user_pkg.current_user;
+
+select * from Mis_compras;
+
+
+-- 2 --       
+CREATE OR REPLACE VIEW Mi_perfil AS
+SELECT c.username,
+       c.name,
+       c.surn1,
+       c.surn2,
+       c.email,
+       c.mobile,
+       ca.waytype AS address_waytype,
+       ca.wayname AS address_wayname,
+       ca.gate AS address_gate,
+       ca.block AS address_block,
+       ca.stairw AS address_stairw,
+       ca.floor AS address_floor,
+       ca.door AS address_door,
+       ca.ZIP AS address_ZIP,
+       ca.town AS address_town,
+       ca.country AS address_country,
+       cc.cardnum,
+       cc.card_comp,
+       cc.card_holder,
+       cc.card_expir
+FROM Clients c
+LEFT JOIN Client_Addresses ca ON c.username = ca.username
+LEFT JOIN Client_Cards cc ON c.username = cc.username
+WHERE c.username = user_pkg.current_user;
+
+
+select * from Mi_perfil;
+
+
+-- 3 --
+CREATE OR REPLACE VIEW mis_comentarios AS
+SELECT username, postdate, barcode, product, score, title, likes, endorsed, text
+FROM Posts
+WHERE username = user_pkg.current_user;
+
+-- Eliminar los disparadores existentes
+DROP TRIGGER insert_comentario_trigger;
+DROP TRIGGER update_comentario_trigger;
+DROP TRIGGER delete_comentario_trigger;
+
+-- Crear el disparador INSTEAD OF INSERT
+CREATE OR REPLACE TRIGGER insert_comentario_trigger
+INSTEAD OF INSERT ON mis_comentarios
+FOR EACH ROW
+BEGIN
+    IF :NEW.likes > 0 THEN
+        RAISE_APPLICATION_ERROR(-20001, 'No se pueden insertar comentarios con "likes" mayores que cero.');
+    ELSE
+        INSERT INTO Posts (username, postdate, barcode, product, score, title, text, likes, endorsed)
+        VALUES (:NEW.username, :NEW.postdate, :NEW.barcode, :NEW.product, :NEW.score, :NEW.title, :NEW.text, :NEW.likes, :NEW.endorsed);
+    END IF;
+END;
+/
+
+-- Crear el disparador INSTEAD OF UPDATE
+CREATE OR REPLACE TRIGGER update_comentario_trigger
+INSTEAD OF UPDATE ON mis_comentarios
+FOR EACH ROW
+BEGIN
+    IF :OLD.likes > 0 THEN
+        RAISE_APPLICATION_ERROR(-20002, 'No se puede cambiar el texto de un comentario con "likes" mayores que cero.');
+    ELSE
+        UPDATE Posts
+        SET text = :NEW.text
+        WHERE username = :NEW.username
+        AND postdate = :NEW.postdate
+        AND barcode = :NEW.barcode
+        AND product = :NEW.product
+        AND score = :NEW.score
+        AND title = :NEW.title;
+    END IF;
+END;
+/
+
+-- Crear el disparador INSTEAD OF DELETE
+CREATE OR REPLACE TRIGGER delete_comentario_trigger
+INSTEAD OF DELETE ON mis_comentarios
+FOR EACH ROW
+BEGIN
+    IF :OLD.likes > 0 THEN
+        RAISE_APPLICATION_ERROR(-20003, 'No se puede eliminar un comentario con "likes" mayores que cero.');
+    ELSE
+        DELETE FROM Posts
+        WHERE username = :OLD.username
+        AND postdate = :OLD.postdate
+        AND barcode = :OLD.barcode
+        AND product = :OLD.product
+        AND score = :OLD.score
+        AND title = :OLD.title;
+    END IF;
+END;
+/
+
+
+-- Error al introducir el comentario
+INSERT INTO mis_comentarios (username, postdate, barCode, product, score, title, text, likes, endorsed)
+VALUES (user_pkg.current_user, SYSDATE, 'IQO47507I223966', 'Lirios o manana', 5, 'titulo', 'Nuevo texto del comentario', 7, NULL);
+
+-- Introducir el comentario
+INSERT INTO mis_comentarios (username, postdate, barCode, product, score, title, text, likes, endorsed)
+VALUES (user_pkg.current_user, SYSDATE, 'IQO47507I223966', 'Lirios o manana', 5, 'titulo', 'Nuevo texto del comentario', 0, NULL);
+select * from mis_comentarios where title = 'titulo';
+
+
+-- Error al actualizar el comentario
+UPDATE mis_comentarios
+SET text = 'Este es el nuevo texto del comentario'
+WHERE title = 'ZQVrkeOr';
+
+-- Actualizar el comentario
+UPDATE mis_comentarios
+SET text = 'Este es el nuevo texto del comentario'
+WHERE title = 'titulo';
+select * from mis_comentarios where title = 'titulo';
+
+-- Error al eliminar el comentario existente
+DELETE FROM mis_comentarios
+WHERE title = 'ZQVrkeOr';
+
+-- Eliminar el comentario existente
+DELETE FROM mis_comentarios
+WHERE title = 'titulo';
+select * from mis_comentarios where title = 'titulo';

@@ -1,0 +1,63 @@
+WITH 
+pedidos_anonim  AS (select trim(l.contact) as contact, l.orderdate, l.barcode, l.price, l.quantity, o.pais
+						from 
+						lines_anonym l 
+						join 
+						(select orderdate, contact, trim(dliv_country) pais from orders_anonym) o
+						on (l.orderdate BETWEEN TO_DATE('01/04/23', 'YY/MM/DD') AND TO_DATE('31/03/24', 'DD/MM/YY') 
+						and 
+						o.orderdate BETWEEN TO_DATE('01/04/23', 'DD/MM/YY') AND TO_DATE('31/03/24', 'DD/MM/YY')
+						and
+						l.orderdate = o.orderdate
+						and
+						l.contact = o.contact)
+),
+pedidos_anom_varietal as (
+	select l.contact as username, l.orderdate, l.barcode, l.price, l.quantity, pais as country, trim(varietal) as varietal
+	from pedidos_anonim l 
+	join References r on l.barcode = r.barcode 
+	join products p on r.product = p.product
+),
+pedido_cliente AS (
+	SELECT trim(username), orderdate, cl.barcode, cl.price, TO_NUMBER(cl.quantity) as quantity, 
+	trim(country) country, trim(varietal) as varietal 
+	from Client_Lines cl
+	join References r on cl.barcode = r.barcode 
+	join products p on r.product = p.product
+    where
+	orderdate BETWEEN TO_DATE('01/04/23', 'DD/MM/YY') AND TO_DATE('31/03/24', 'DD/MM/YY')
+),
+total_pedidos AS (
+	SELECT * FROM pedidos_anom_varietal 
+	UNION ALL 
+	SELECT * FROM pedido_cliente
+),
+pedidos_con_mes AS (
+    SELECT  username, barcode, price, quantity, country, varietal, TO_CHAR(orderdate, 'YY/MM') AS mes
+    FROM total_pedidos
+),
+ped_con_costes AS (
+    SELECT 
+      p.username, p.barcode, p.price, p.quantity, p.country, p.varietal, p.mes, MAX(s.cost) AS cost
+    FROM pedidos_con_mes p
+    JOIN Supply_Lines s ON p.barcode = s.barcode
+    GROUP BY p.username, p.barcode, p.price, p.quantity, p.country, p.varietal, p.mes
+),
+barcode_mas_vendido_por_mes AS (
+    SELECT mes, barcode, count(*) as veces_vendido ,ROW_NUMBER() OVER (PARTITION BY mes ORDER BY COUNT(*) DESC) AS mas_vendido,
+	SUM(quantity) AS unidades_vendidas,
+	SUM(price * quantity) AS ingresos_totales,
+	SUM((price - cost) * quantity) AS beneficio_total
+    FROM ped_con_costes
+    GROUP BY mes, barcode
+),
+business_way_of_life as (
+	SELECT mes, barcode, veces_vendido, unidades_vendidas, ingresos_totales, beneficio_total
+	FROM barcode_mas_vendido_por_mes
+	WHERE mas_vendido = 1
+)
+select * from business_way_of_life;
+
+
+--suspuesto semantico implito si aparecen varias veces el mismo barcode pero tienen 
+--distintos costes se cogera el coste mas alto para asi no subestimas beneficios

@@ -1,0 +1,90 @@
+
+-- informacion de pedidos anonimos
+WITH 
+pedidos_anonim  AS (select l.contact as contact, l.orderdate, l.barcode, l.price, l.quantity, o.pais
+						from 
+						lines_anonym l 
+						join 
+						(select orderdate, contact, trim(dliv_country) pais from orders_anonym) o
+						on (l.orderdate BETWEEN TO_DATE('01/01/23', 'DD/MM/YY') AND TO_DATE('31/12/23', 'DD/MM/YY') 
+						and 
+						o.orderdate BETWEEN TO_DATE('01/01/23', 'DD/MM/YY') AND TO_DATE('31/12/23', 'DD/MM/YY')
+						and
+						l.orderdate = o.orderdate
+						and
+						l.contact = o.contact)
+),
+-- informacion de clientes anonimos y pedios
+pedidos_anom_varietal as (
+	select l.contact as username, l.orderdate, l.barcode, l.price, l.quantity, pais as country, varietal as varietal
+	from pedidos_anonim l 
+	join References r on l.barcode = r.barcode 
+	join products p on r.product = p.product
+),
+-- informacion clientes reg y pedidos
+pedido_cliente AS (
+	SELECT username, orderdate, cl.barcode, cl.price, TO_NUMBER(cl.quantity) as quantity, 
+	trim(country) as country, varietal 
+	from Client_Lines cl
+	join References r on cl.barcode = r.barcode 
+	join products p on r.product = p.product
+    where
+	orderdate BETWEEN TO_DATE('01/01/23', 'DD/MM/YY') AND TO_DATE('31/12/23', 'DD/MM/YY')
+),
+-- Unimos todos los pedidos
+total_pedidos AS (
+	SELECT * FROM pedidos_anom_varietal 
+	UNION ALL 
+	SELECT * FROM pedido_cliente
+),
+--contamos el numero de cada varietal por pais
+variedad_mas_vendida AS (
+    SELECT country, varietal, COUNT(*) AS num_pedidos
+    FROM total_pedidos
+    GROUP BY country, varietal
+),
+--las rankeamos
+ranking AS (
+    SELECT country, varietal, num_pedidos,
+    		RANK() OVER (PARTITION BY country ORDER BY num_pedidos DESC) AS rank_varietal
+    FROM variedad_mas_vendida
+),
+-- seleccionamos la mas vendida X numero de compradores
+ranked as (
+	SELECT country, varietal, num_pedidos
+	FROM ranking
+	WHERE rank_varietal = 1
+),
+-- Total de compradores por país y variedad
+total_compradores AS (
+    SELECT country, varietal, COUNT(DISTINCT username) AS total_compradores, SUM(quantity) AS total_unidades_vendidas, SUM(price * quantity) AS ingreso_total, AVG(quantity) AS promedio_unidades_referencia
+    FROM total_pedidos
+    GROUP BY country, varietal
+),
+-- Número de países que son consumidores potenciales de la variedad
+paises_consumidores AS (
+    SELECT varietal, COUNT(DISTINCT country) AS paises_consumidores_potenciales
+    FROM (
+        SELECT t.varietal, t.country, 
+               SUM(t.quantity) AS total_unidades_country
+        FROM total_pedidos t
+        GROUP BY t.varietal, t.country
+    ) subquery
+    WHERE total_unidades_country > 0.01 * (
+        SELECT SUM(quantity) 
+        FROM total_pedidos 
+        WHERE varietal = subquery.varietal
+    )
+    GROUP BY varietal
+),
+-- Unir la variedad más vendida con la información adicional
+Bestsellers_Geographic_Report as (
+SELECT r.country, r.varietal, r.num_pedidos,
+    tc.total_compradores, tc.total_unidades_vendidas, tc.ingreso_total, tc.promedio_unidades_referencia, pc.paises_consumidores_potenciales
+FROM ranked r
+LEFT JOIN total_compradores tc ON r.country = tc.country AND r.varietal = tc.varietal
+LEFT JOIN paises_consumidores pc ON r.varietal = pc.varietal
+)
+--consulta
+select * from Bestsellers_Geographic_Report order by country;
+	
